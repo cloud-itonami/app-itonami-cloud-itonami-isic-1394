@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-1394
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.cordagenettingplantoperations.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-1394")
+  (:iri-base "https://itonami.cloud/ns/cordage-netting-plant-operations#")
+
+  (class :cordage-netting-plant-operations/ProductionBatch
+    (:extends [:kotoba/Resource])
+    (:implements [:cordage-netting-plant-operations/DomainGovernedArtifact])
+    (:primary-key :cordage-netting-plant-operations/entityId)
+    (:required [:cordage-netting-plant-operations/entityId :cordage-netting-plant-operations/batchCode :cordage-netting-plant-operations/processType :cordage-netting-plant-operations/outputLengthMeters :cordage-netting-plant-operations/breakingStrengthN :cordage-netting-plant-operations/qualityPass :cordage-netting-plant-operations/loggedAt])
+    (:invariant "All advisor proposals must carry :effect :propose and never issue direct operational commands to plant machinery.")
+    (:meaning "LLM advisor that proposes plant operations coordination actions (production logging, maintenance scheduling, safety flagging, shipment coord"))
+
+  (class :cordage-netting-plant-operations/MaintenanceSchedule
+    (:extends [:kotoba/Resource])
+    (:implements [:cordage-netting-plant-operations/DomainGovernedArtifact])
+    (:primary-key :cordage-netting-plant-operations/entityId)
+    (:required [:cordage-netting-plant-operations/entityId :cordage-netting-plant-operations/equipmentId :cordage-netting-plant-operations/scheduledDate :cordage-netting-plant-operations/estimatedDurationHours :cordage-netting-plant-operations/maintenanceType :cordage-netting-plant-operations/completed])
+    (:invariant "The governor operates independently of the advisor and must not share state mutation authority; approval decisions are recorded in the audit")
+    (:meaning "Independent governor that reviews and approves or rejects advisor proposals through a langgraph-clj StateGraph, maintaining governance bound"))
+
+  (class :cordage-netting-plant-operations/SafetyConcern
+    (:extends [:kotoba/Resource])
+    (:implements [:cordage-netting-plant-operations/DomainGovernedArtifact])
+    (:primary-key :cordage-netting-plant-operations/entityId)
+    (:required [:cordage-netting-plant-operations/entityId :cordage-netting-plant-operations/concernType :cordage-netting-plant-operations/severity :cordage-netting-plant-operations/description :cordage-netting-plant-operations/flaggedAt :cordage-netting-plant-operations/resolved])
+    (:invariant "Entries are immutable once appended; no entry may be modified or deleted, ensuring a complete and tamper-evident operational history.")
+    (:meaning "Append-only ledger that records every advisor proposal, governor decision, and operational event for traceability and compliance."))
+
+  (class :cordage-netting-plant-operations/ShipmentOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:cordage-netting-plant-operations/DomainGovernedArtifact])
+    (:primary-key :cordage-netting-plant-operations/entityId)
+    (:required [:cordage-netting-plant-operations/entityId :cordage-netting-plant-operations/orderCode :cordage-netting-plant-operations/destinationRegion :cordage-netting-plant-operations/totalWeightKg :cordage-netting-plant-operations/dispatchedAt :cordage-netting-plant-operations/inTransit])
+    (:invariant "A production batch cannot be linked to a shipment order unless its breakingStrengthN meets the minimum specification and qualityPass is true")
+    (:meaning "Quality gate that validates breaking-strength test results against specification thresholds before a production batch is approved for shipme"))
+
+  (class :cordage-netting-plant-operations/PlantEquipment
+    (:extends [:kotoba/Resource])
+    (:implements [:cordage-netting-plant-operations/DomainGovernedArtifact])
+    (:primary-key :cordage-netting-plant-operations/entityId)
+    (:required [:cordage-netting-plant-operations/entityId :cordage-netting-plant-operations/equipmentCode :cordage-netting-plant-operations/equipmentType :cordage-netting-plant-operations/installDate :cordage-netting-plant-operations/operational])
+    (:invariant "Equipment with an unresolved high or critical safety concern must be marked non-operational until the concern is resolved.")
+    (:meaning "Monitors plant equipment operational status and triggers safety concern flagging when anomalies or maintenance overdue conditions are detect"))
+
+  (class :cordage-netting-plant-operations/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:cordage-netting-plant-operations/DomainGovernedArtifact])
+    (:primary-key :cordage-netting-plant-operations/entityId)
+    (:required [:cordage-netting-plant-operations/entityId :cordage-netting-plant-operations/actionType :cordage-netting-plant-operations/proposedBy :cordage-netting-plant-operations/effect :cordage-netting-plant-operations/recordedAt :cordage-netting-plant-operations/governorApproved])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An append-only audit record capturing each advisor proposal or governor decision within the plant operations coordination workflow."))
+
+  (relation :cordage-netting-plant-operations/batchProducedOnEquipment
+    (:from :cordage-netting-plant-operations/ProductionBatch)
+    (:to :cordage-netting-plant-operations/PlantEquipment)
+    (:foreign-key :cordage-netting-plant-operations/entityId))
+
+  (relation :cordage-netting-plant-operations/maintenanceForEquipment
+    (:from :cordage-netting-plant-operations/MaintenanceSchedule)
+    (:to :cordage-netting-plant-operations/PlantEquipment)
+    (:foreign-key :cordage-netting-plant-operations/entityId))
+
+  (relation :cordage-netting-plant-operations/safetyConcernOnEquipment
+    (:from :cordage-netting-plant-operations/SafetyConcern)
+    (:to :cordage-netting-plant-operations/PlantEquipment)
+    (:foreign-key :cordage-netting-plant-operations/entityId))
+
+  (relation :cordage-netting-plant-operations/shipmentIncludesBatch
+    (:from :cordage-netting-plant-operations/ShipmentOrder)
+    (:to :cordage-netting-plant-operations/ProductionBatch)
+    (:foreign-key :cordage-netting-plant-operations/entityId))
+
+  (relation :cordage-netting-plant-operations/auditLedgerForAction
+    (:from :cordage-netting-plant-operations/AuditLedgerEntry)
+    (:to :cordage-netting-plant-operations/ProductionBatch)
+    (:foreign-key :cordage-netting-plant-operations/entityId))
+
+  (action :cordage-netting-plant-operations/log-production-batch
+    (:target :cordage-netting-plant-operations/ProductionBatch)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Log a new cordage/rope/twine/netting production batch with fibre-twisting, braiding, or winding output data and breaking-strength test results."))
+
+  (action :cordage-netting-plant-operations/schedule-maintenance
+    (:target :cordage-netting-plant-operations/MaintenanceSchedule)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose a maintenance window for a fibre-twisting machine, braiding machine, or winding line within the plant."))
+
+  (action :cordage-netting-plant-operations/flag-safety-concern
+    (:target :cordage-netting-plant-operations/SafetyConcern)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Raise an equipment-safety or quality-defect concern for review by the plant operator and governor."))
+
+  (action :cordage-netting-plant-operations/coordinate-shipment
+    (:target :cordage-netting-plant-operations/ShipmentOrder)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Propose an outbound cordage/rope/twine/netting shipment linking qualified production batches to a delivery destination."))
+
+  (action :cordage-netting-plant-operations/register-plant-equipment
+    (:target :cordage-netting-plant-operations/PlantEquipment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Register a new fibre-twisting machine, braiding machine, winding line, or netting loom into the plant equipment registry."))
+
+  (action :cordage-netting-plant-operations/append-audit-entry
+    (:target :cordage-netting-plant-operations/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append a new entry to the append-only audit ledger recording an advisor proposal or governor decision."))
+
+)
